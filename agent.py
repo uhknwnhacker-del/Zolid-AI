@@ -13,6 +13,10 @@ def read_file(filename):
         "--network", "none",
         "--memory", "256m",
         "--read-only",
+        "--cap-drop", "ALL",
+        "--user", f"{os.getuid()}:{os.getgid()}",
+        "--pids-limit", "64",
+        "--security-opt", "no-new-privileges",
         "-v", f"{SANDBOX}:/sandbox:ro",
         "python:3.12-slim",
         "python", "-c",
@@ -21,7 +25,7 @@ def read_file(filename):
     ]
     try:
         out = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
-        return out.stdout if out.returncode == 0 else "Error: " + out.stderr[-300:]
+        return out.stdout[:20000] if out.returncode == 0 else "Error: " + out.stderr[-300:]
     except subprocess.TimeoutExpired:
         return "Error: timed out."
 def write_file(filename, content):
@@ -37,6 +41,8 @@ def write_file(filename, content):
         "--read-only",
         "--cap-drop", "ALL",
         "--user", f"{os.getuid()}:{os.getgid()}",
+        "--pids-limit", "64",
+        "--security-opt", "no-new-privileges",
         "-v", f"{SANDBOX}:/sandbox",
         "python:3.12-slim",
         "python", "-c",
