@@ -225,62 +225,67 @@ if saved_memory:
         + saved_memory
     )
 
-messages = [{"role": "system", "content": system_prompt}]
-while True:
-    user = input("You: ")
-    if user.strip().lower() in ("quit", "exit"):
-        break
-    if user.strip().lower() == "/memories":
-        manage_memories()
-        continue
-    messages.append({"role": "user", "content": user})
-    for _round in range(5):
-        content = ""
-        tool_calls = []
-        started = False
-        for chunk in ollama.chat(model="llama3.2", messages=messages, tools=tools, stream=True):
-            part = chunk["message"]
-            if part.get("content"):
-                if not started:
-                    print("Zolid: ", end="", flush=True)
-                    started = True
-                print(part["content"], end="", flush=True)
-                content += part["content"]
-            if part.get("tool_calls"):
-                tool_calls.extend(part["tool_calls"])
-        if started:
-            print()
-        msg = {"role": "assistant", "content": content}
-        if tool_calls:
-            msg["tool_calls"] = tool_calls
-        messages.append(msg)
-        if not tool_calls:
+def main():
+    messages = [{"role": "system", "content": system_prompt}]
+    while True:
+        user = input("You: ")
+        if user.strip().lower() in ("quit", "exit"):
             break
+        if user.strip().lower() == "/memories":
+            manage_memories()
+            continue
+        messages.append({"role": "user", "content": user})
+        for _round in range(5):
+            content = ""
+            tool_calls = []
+            started = False
+            for chunk in ollama.chat(model="llama3.2", messages=messages, tools=tools, stream=True):
+                part = chunk["message"]
+                if part.get("content"):
+                    if not started:
+                        print("Zolid: ", end="", flush=True)
+                        started = True
+                    print(part["content"], end="", flush=True)
+                    content += part["content"]
+                if part.get("tool_calls"):
+                    tool_calls.extend(part["tool_calls"])
+            if started:
+                print()
+            msg = {"role": "assistant", "content": content}
+            if tool_calls:
+                msg["tool_calls"] = tool_calls
+            messages.append(msg)
+            if not tool_calls:
+                break
 
-        for call in msg["tool_calls"]:
-            args = call["function"]["arguments"]
-            name = call["function"]["name"]
+            for call in msg["tool_calls"]:
+                args = call["function"]["arguments"]
+                name = call["function"]["name"]
 
-            try:
-                if name == "read_file":
-                    result = read_file(**args)
-                elif name == "write_file":
-                    result = write_file(**args)
-                elif name == "save_memory":
-                    if any(w in user.lower() for w in ("remember", "memorize", "save", "note")):
-                        result = save_memory(**args)
+                try:
+                    if name == "read_file":
+                        result = read_file(**args)
+                    elif name == "write_file":
+                        result = write_file(**args)
+                    elif name == "save_memory":
+                        if any(w in user.lower() for w in ("remember", "memorize", "save", "note")):
+                            result = save_memory(**args)
+                        else:
+                            result = "Error: save_memory is only allowed when the user asks to remember something."
+                    elif name == "web_search":
+                        result = web_search(**args)
+                    elif name == "list_files":
+                        result = list_files()
                     else:
-                        result = "Error: save_memory is only allowed when the user asks to remember something."
-                elif name == "web_search":
-                    result = web_search(**args)
-                elif name == "list_files":
-                    result = list_files()
-                else:
-                    result = "Error: unknown tool."
-            except Exception as e:
-                result = "Error: bad tool call: " + str(e)
-            result = str(result)
+                        result = "Error: unknown tool."
+                except Exception as e:
+                    result = "Error: bad tool call: " + str(e)
+                result = str(result)
 
-            messages.append({"role": "tool", "content": result})
-    else:
-        print("Zolid: stopped after too many tool calls.")
+                messages.append({"role": "tool", "content": result})
+        else:
+            print("Zolid: stopped after too many tool calls.")
+
+
+if __name__ == "__main__":
+    main()
