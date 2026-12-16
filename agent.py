@@ -1,6 +1,11 @@
 import os
 import ollama
 import subprocess
+
+
+def approve(prompt):
+    return input(prompt)
+
 SANDBOX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sandbox")
 os.makedirs(SANDBOX, exist_ok=True)
 
@@ -34,7 +39,7 @@ def write_file(filename, content):
     print(f"\nZolid wants to write '{filename}':\n{content}\n")
     if os.path.exists(os.path.join(SANDBOX, filename)):
         print("WARNING: this will overwrite the existing file '" + filename + "'.\n")
-    if input("Allow? (y/n): ").strip().lower() != "y":
+    if approve("Allow? (y/n): ").strip().lower() != "y":
         return "Error: the user denied this write."
     cmd = [
         "docker", "run", "--rm",
@@ -70,7 +75,7 @@ def save_memory(note):
 
     print(f"\nZolid wants to remember:\n{note}\n")
 
-    if input("Allow saving this memory? (y/n): ").strip().lower() != "y":
+    if approve("Allow saving this memory? (y/n): ").strip().lower() != "y":
         return "Error: the user denied saving this memory."
 
     try:
@@ -109,7 +114,7 @@ def manage_memories():
 def web_search(query):
     query = " ".join(str(query).split())[:200]
     print("\nZolid wants to search the web for: " + query + "\n")
-    if input("Allow search? (y/n): ").strip().lower() != "y":
+    if approve("Allow search? (y/n): ").strip().lower() != "y":
         return "Error: the user denied this search."
     try:
         from ddgs import DDGS
