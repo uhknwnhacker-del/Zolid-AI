@@ -267,7 +267,10 @@ while True:
                 elif name == "write_file":
                     result = write_file(**args)
                 elif name == "save_memory":
-                    result = save_memory(**args)
+                    if any(w in user.lower() for w in ("remember", "memorize", "save", "note")):
+                        result = save_memory(**args)
+                    else:
+                        result = "Error: save_memory is only allowed when the user asks to remember something."
                 elif name == "web_search":
                     result = web_search(**args)
                 elif name == "list_files":
