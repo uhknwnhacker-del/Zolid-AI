@@ -32,7 +32,7 @@ A free, open source AI agent that runs on your own machine. Zolid uses a local m
        cd Zolid-AI
        python3 -m venv zolid-env
        source zolid-env/bin/activate
-       pip install ollama ddgs
+       pip install -r requirements.txt
 
 4. Run Zolid:
 
