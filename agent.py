@@ -63,6 +63,32 @@ def save_memory(note):
         return "Memory saved successfully."
     except OSError as e:
         return "Error saving memory: " + str(e)
+def manage_memories():
+    try:
+        with open(MEMORY_FILE, "r", encoding="utf-8") as f:
+            notes = [line.strip() for line in f if line.strip()]
+    except FileNotFoundError:
+        notes = []
+    if not notes:
+        print("No memories saved yet.")
+        return
+    for i, n in enumerate(notes, 1):
+        print(f"{i}. {n}")
+    choice = input("Number to delete (Enter to cancel): ").strip()
+    if not choice:
+        return
+    if not choice.isdigit() or not 1 <= int(choice) <= len(notes):
+        print("Not a valid number.")
+        return
+    n = notes[int(choice) - 1]
+    if input(f"Delete '{n}'? (y/n): ").strip().lower() != "y":
+        print("Cancelled.")
+        return
+    del notes[int(choice) - 1]
+    with open(MEMORY_FILE, "w", encoding="utf-8") as f:
+        f.write("".join(x + "\n" for x in notes))
+    print("Deleted. Restart Zolid so it fully forgets it.")
+
 tools = [{
     "type": "function",
     "function": {
@@ -96,7 +122,7 @@ tools = [{
     "type": "function",
     "function": {
         "name": "save_memory",
-        "description": "Save an important fact or preference to Zolid's persistent memory, with user permission.",
+        "description": "Save an important fact or preference to Zolid's persistent memory, with user permission. Write the note as a short third-person statement, like 'User's favorite color is red.' Never copy the user's instruction word for word, and never start the note with the word Remember.",
         "parameters": {
             "type": "object",
             "properties": {
@@ -139,6 +165,9 @@ while True:
     user = input("You: ")
     if user.strip().lower() in ("quit", "exit"):
         break
+    if user.strip().lower() == "/memories":
+        manage_memories()
+        continue
     messages.append({"role": "user", "content": user})
     while True:
         reply = ollama.chat(model="qwen2.5:3b", messages=messages, tools=tools)
