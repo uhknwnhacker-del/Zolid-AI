@@ -7,6 +7,7 @@ A free, open source AI agent that runs on your own machine. Zolid uses a local m
 - Runs locally with Ollama, so no API keys and no chat data sent to a cloud model
 - Reads and writes files in a sandbox folder, with tools running in Docker (no network, memory limit, no extra privileges)
 - Web search through DuckDuckGo, only after you approve each search
+- Lists the files in the sandbox, and streams replies word by word as they are generated
 - Persistent memory: Zolid remembers facts across runs, and you can view or delete them with /memories
 - Every write, search, and memory save asks for your approval first
 - Overwrite warning: writing over an existing file shows a warning before you decide
@@ -36,13 +37,16 @@ A free, open source AI agent that runs on your own machine. Zolid uses a local m
 
 4. Run Zolid:
 
-       python agent.py
+       ./zolid.sh
+
+   The script activates the environment and checks that Ollama and Docker are ready. You can also run python agent.py directly.
 
 ## Using Zolid
 
 Type a message at the You prompt. Type quit to exit.
 
 - Read or write a file in the sandbox: read hello.txt
+- See what is there: what files are in the sandbox?
 - Look something up online: search the web for the latest Python release
 - Save a fact: remember that I like tea
 - Type /memories to list saved notes and delete one
@@ -53,6 +57,7 @@ Type a message at the You prompt. Type quit to exit.
 - Tools run in Docker with no network, a memory limit, a read-only filesystem, and dropped privileges
 - Writes, web searches, and memory saves always show what Zolid wants to do and wait for a y
 - Web results and memory notes are treated as reference data, not instructions
+- Zolid only saves a memory when your message asks it to remember something
 - Memory is stored outside the sandbox, in a hidden .zolid folder in your home directory
 
 Zolid is an early project. Small local models make mistakes, so read what it asks to do before you approve it.
