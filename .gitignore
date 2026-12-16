@@ -1,3 +1,11 @@
 __pycache__/
 .env
 sandbox/note*.txt
+sandbox/memory.txt
+memory.txt
+memory/
+agent.py.*
+slash
+test_tools.py
+memory
+sandbox/*test*.txt
