@@ -32,6 +32,8 @@ def write_file(filename, content):
     if "/" in filename or ".." in filename:
         return "Error: only plain filenames are allowed."
     print(f"\nZolid wants to write '{filename}':\n{content}\n")
+    if os.path.exists(os.path.join(SANDBOX, filename)):
+        print("WARNING: this will overwrite the existing file '" + filename + "'.\n")
     if input("Allow? (y/n): ").strip().lower() != "y":
         return "Error: the user denied this write."
     cmd = [
