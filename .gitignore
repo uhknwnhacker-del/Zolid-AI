@@ -9,3 +9,6 @@ slash
 test_tools.py
 memory
 sandbox/*test*.txt
+README.md.bak
+web.py.before-*
+sandbox/web.txt

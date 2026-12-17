@@ -1,0 +1,82 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Zolid</title>
+<style>
+  body { font-family: sans-serif; max-width: 700px; margin: 2em auto; padding: 0 1em; }
+  #log p { white-space: pre-wrap; margin: .6em 0; }
+  #approval { display: none; border: 2px solid #c60; padding: 1em; margin: 1em 0; background: #fff6e8; }
+  #action { white-space: pre-wrap; word-break: break-word; font-family: monospace; }
+  button { padding: .4em 1.2em; margin-right: .5em; }
+</style>
+<h2>Zolid</h2>
+<div id="log"></div>
+<div id="approval">
+  <b>Zolid wants to do this:</b>
+  <div id="action"></div>
+  <p><button id="allow">Allow</button><button id="deny">Deny</button></p>
+</div>
+<input id="box" size="60" autofocus>
+<button id="send">Send</button>
+<script>
+const log = document.getElementById('log');
+const box = document.getElementById('box');
+const sendBtn = document.getElementById('send');
+const approval = document.getElementById('approval');
+const actionEl = document.getElementById('action');
+let timer = null;
+
+function add(who, text) {
+  const p = document.createElement('p');
+  const b = document.createElement('b');
+  b.textContent = who + ': ';
+  p.appendChild(b);
+  p.appendChild(document.createTextNode(text));
+  log.appendChild(p);
+}
+
+async function send() {
+  const text = box.value.trim();
+  if (!text || timer) return;
+  box.value = '';
+  add('You', text);
+  sendBtn.disabled = true;
+  const r = await fetch('/chat', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({message: text})
+  });
+  if (!r.ok) { add('Zolid', 'Busy, try again in a moment.'); sendBtn.disabled = false; return; }
+  timer = setInterval(poll, 700);
+}
+
+async function poll() {
+  const d = await (await fetch('/poll')).json();
+  if (d.pending) {
+    actionEl.textContent = d.pending;
+    approval.style.display = 'block';
+  } else {
+    approval.style.display = 'none';
+  }
+  if (!d.busy) {
+    clearInterval(timer);
+    timer = null;
+    approval.style.display = 'none';
+    add('Zolid', d.reply || '');
+    sendBtn.disabled = false;
+  }
+}
+
+async function decide(allow) {
+  approval.style.display = 'none';
+  await fetch('/decide', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({allow: allow})
+  });
+}
+
+sendBtn.onclick = send;
+box.addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
+document.getElementById('allow').onclick = () => decide(true);
+document.getElementById('deny').onclick = () => decide(false);
+</script>
