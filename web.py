@@ -30,6 +30,8 @@ agent.approve = web_approve
 
 def describe(name, args):
     text = name + " " + json.dumps(args, ensure_ascii=False)
+    if name == "run_python":
+        text = "Run this Python code (no network, 20 second limit):\n" + str(args.get("code", ""))
     if name == "write_file":
         fn = str(args.get("filename", ""))
         if os.path.exists(os.path.join(agent.SANDBOX, fn)):
@@ -46,6 +48,8 @@ def run_tool(name, args, user):
             return str(agent.write_file(**args))
         if name == "list_files":
             return str(agent.list_files())
+        if name == "run_python":
+            return str(agent.run_python(**args))
         if name == "web_search":
             return str(agent.web_search(**args))
         if name == "save_memory":
