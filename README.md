@@ -51,6 +51,15 @@ Type a message at the You prompt. Type quit to exit.
 - Save a fact: remember that I like tea
 - Type /memories to list saved notes and delete one
 
+## Web interface
+
+Prefer a browser? Install Flask and start the web version:
+
+    pip install flask
+    python web.py
+
+Then open localhost:5000. Writes, searches, and memory saves show an Allow and Deny box before anything happens. The server only listens on your own machine.
+
 ## Safety
 
 - File tools only touch the sandbox folder, and only plain filenames are allowed
