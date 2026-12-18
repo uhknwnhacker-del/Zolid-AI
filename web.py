@@ -94,6 +94,12 @@ def run_tool(name, args, user):
             if any(w in user.lower() for w in ("remember", "memorize", "save", "note")):
                 return str(agent.save_memory(**args))
             return "Error: save_memory is only allowed when the user asks to remember something."
+        if name == "security_inventory":
+            if not security_mode:
+                return "Error: security inventory is only available in Security Mode."
+            if args:
+                return "Error: security inventory accepts no arguments."
+            return str(agent.security_inventory_module.format_inventory())
         return "Error: unknown tool."
     except Exception as e:
         return "Error: bad tool call: " + str(e)
@@ -109,7 +115,8 @@ def work(user):
             if security_mode:
                 msg = ollama.chat(
                     model=MODEL,
-                    messages=messages
+                    messages=messages,
+                    tools=agent.security_tools
                 )["message"]
             else:
                 msg = ollama.chat(
@@ -132,6 +139,7 @@ def work(user):
                 )
                 messages.append({
                     "role": "tool",
+                    "tool_name": call["function"]["name"],
                     "content": str(result)
                 })
 
