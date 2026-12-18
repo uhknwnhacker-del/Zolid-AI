@@ -18,6 +18,25 @@
     filter: drop-shadow(0 0 14px rgba(255, 40, 40, .5));
   }
   .tag { color: #b0b0b0; font-size: .9rem; margin-top: 4px; }
+  .mode-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 14px;
+    font-size: .9rem;
+  }
+  #modeSelect {
+    background: #171717;
+    color: #ffffff;
+    border: 1px solid #ff2b2b;
+    border-radius: 8px;
+    padding: 8px 12px;
+  }
+  #modeStatus {
+    color: #b0b0b0;
+  }
   main {
     width: 100%; max-width: 760px; padding: 0 16px 24px;
     flex: 1; display: flex; flex-direction: column;
@@ -119,6 +138,14 @@
 <header>
   <h1>ZOLID AI</h1>
   <div class="tag">free, open source, runs on your own machine</div>
+ <div class="mode-row">
+    <label for="modeSelect">Assistant Mode:</label>
+    <select id="modeSelect">
+      <option value="normal">Normal Mode</option>
+      <option value="security">Security Mode</option>
+    </select>
+    <span id="modeStatus" role="status" aria-live="polite">Normal Mode active</span>
+  </div>
 </header>
 
 <main>
@@ -174,6 +201,8 @@
 const log = document.getElementById('log');
 const box = document.getElementById('box');
 const sendBtn = document.getElementById('send');
+const modeSelect = document.getElementById('modeSelect');
+const modeStatus = document.getElementById('modeStatus');
 const approval = document.getElementById('approval');
 const actionEl = document.getElementById('action');
 const thinking = document.getElementById('thinking');
@@ -189,8 +218,41 @@ const renameInput = document.getElementById('renameInput');
 const renameBtn = document.getElementById('renameBtn');
 const approveUpload = document.getElementById('approveUpload');
 const cancelUpload = document.getElementById('cancelUpload');
+let activeMode = 'normal';
 
+modeSelect.addEventListener('change', async () => {
+  modeSelect.disabled = true;
+  modeStatus.textContent = 'Switching mode...';
+
+  try {
+    const r = await fetch('/mode', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({mode: modeSelect.value})
+    });
+
+    const d = await r.json();
+
+    if (!r.ok) {
+      throw new Error(d.error || 'Could not change mode.');
+    }
+
+    activeMode = d.mode;
+    modeStatus.textContent = activeMode === 'security'
+      ? 'Security Mode active'
+      : 'Normal Mode active';
+
+    add('Zolid', modeStatus.textContent);
+
+  } catch (e) {
+    modeSelect.value = activeMode;
+    modeStatus.textContent = 'Mode change failed: ' + e.message;
+  } finally {
+    modeSelect.disabled = false;
+  }
+});
 let timer = null;
+let pendingApprovalId = null;
 let uploadId = null;
 let uploadPollBusy = false;
 
@@ -245,10 +307,12 @@ async function poll() {
     const d = await r.json();
 
     if (d.pending) {
-      actionEl.textContent = d.pending;
+      pendingApprovalId = d.pending.id;
+      actionEl.textContent = d.pending.action;
       approval.style.display = 'block';
       thinking.style.display = 'none';
     } else {
+      pendingApprovalId = null;
       approval.style.display = 'none';
       if (d.busy) thinking.style.display = 'block';
     }
@@ -268,16 +332,32 @@ async function poll() {
 }
 
 async function decide(allow) {
-  approval.style.display = 'none';
+  const id = pendingApprovalId;
+  if (!id) return;
+
+  const allowButton = document.getElementById('allow');
+  const denyButton = document.getElementById('deny');
+
+  allowButton.disabled = true;
+  denyButton.disabled = true;
 
   try {
-    await fetch('/decide', {
+    const r = await fetch('/decide', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({allow: allow})
+      body: JSON.stringify({id: id, allow: allow})
     });
+
+    const result = await r.json();
+
+    if (!r.ok || !result.ok) {
+      add('Zolid', 'That approval is no longer active. Please check the chat.');
+    }
   } catch (e) {
     add('Zolid', 'Could not submit that approval decision.');
+  } finally {
+    allowButton.disabled = false;
+    denyButton.disabled = false;
   }
 }
 

@@ -19,20 +19,47 @@ app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_SIZE + 64 * 1024
 
 messages = [{"role": "system", "content": agent.system_prompt}]
+security_mode = False
+
 state = {"busy": False, "reply": None, "pending": None}
 current = {"action": ""}
-decision = {"event": threading.Event(), "answer": "n"}
+active_approval = None
+chat_lock = threading.Lock()
+approval_lock = threading.Lock()
 
 upload_lock = threading.Lock()
 pending_upload = None
 
 
 def web_approve(prompt):
-    decision["event"].clear()
-    state["pending"] = current["action"]
-    got = decision["event"].wait(timeout=300)
-    state["pending"] = None
-    return decision["answer"] if got else "n"
+    global active_approval
+
+    approval_id = uuid.uuid4().hex
+    event = threading.Event()
+
+    with approval_lock:
+        active_approval = {
+            "id": approval_id,
+            "event": event,
+            "answer": "n",
+            "responded": False,
+        }
+        state["pending"] = {
+            "id": approval_id,
+            "action": current["action"],
+        }
+
+    got = event.wait(timeout=300)
+
+    with approval_lock:
+        if active_approval and active_approval["id"] == approval_id:
+            answer = active_approval["answer"] if got else "n"
+            active_approval = None
+            state["pending"] = None
+        else:
+            answer = "n"
+
+    return answer
 
 
 agent.approve = web_approve
@@ -51,7 +78,8 @@ def describe(name, args):
 
 def run_tool(name, args, user):
     try:
-        current["action"] = describe(name, args)
+        with approval_lock:
+            current["action"] = describe(name, args)
         if name == "read_file":
             return str(agent.read_file(**args))
         if name == "write_file":
@@ -72,23 +100,58 @@ def run_tool(name, args, user):
 
 
 def work(user):
+    global active_approval
+
     try:
         messages.append({"role": "user", "content": user})
+
         for _ in range(5):
-            msg = ollama.chat(model=MODEL, messages=messages, tools=agent.tools)["message"]
+            if security_mode:
+                msg = ollama.chat(
+                    model=MODEL,
+                    messages=messages
+                )["message"]
+            else:
+                msg = ollama.chat(
+                    model=MODEL,
+                    messages=messages,
+                    tools=agent.tools
+                )["message"]
+
             messages.append(msg)
+
             if not msg.get("tool_calls"):
-                state["reply"] = msg["content"] or ""
+                state["reply"] = msg.get("content", "") or ""
                 return
+
             for call in msg["tool_calls"]:
-                result = run_tool(call["function"]["name"], call["function"]["arguments"], user)
-                messages.append({"role": "tool", "content": result})
+                result = run_tool(
+                    call["function"]["name"],
+                    call["function"]["arguments"],
+                    user
+                )
+                messages.append({
+                    "role": "tool",
+                    "content": str(result)
+                })
+
         state["reply"] = "Stopped after too many tool calls."
+
     except Exception as e:
         state["reply"] = "Error: " + str(e)
-    finally:
-        state["busy"] = False
 
+    finally:
+        with approval_lock:
+            if active_approval is not None:
+                active_approval["answer"] = "n"
+                active_approval["responded"] = True
+                active_approval["event"].set()
+                active_approval = None
+
+            state["pending"] = None
+
+        with chat_lock:
+            state["busy"] = False
 
 def valid_upload_name(filename):
     if not filename or secure_filename(filename) != filename:
@@ -127,18 +190,47 @@ def check_host():
 def home():
     return send_file(os.path.join(HERE, "page.html"))
 
+@app.route("/mode", methods=["POST"])
+def set_mode():
+    global security_mode
+
+    data = request.get_json(silent=True) or {}
+    requested = data.get("mode")
+
+    if not isinstance(requested, str) or requested not in ("normal", "security"):
+        return jsonify(error="invalid mode"), 400
+
+    with chat_lock:
+        if state["busy"]:
+            return jsonify(error="busy"), 409
+
+        security_mode = requested == "security"
+
+        if security_mode:
+            messages[0]["content"] = agent.system_prompt + "\n\n" + agent.SECURITY_PROMPT
+        else:
+            messages[0]["content"] = agent.system_prompt
+
+    return jsonify(ok=True, mode=requested)
 
 @app.route("/chat", methods=["POST"])
 def chat():
-    if state["busy"]:
-        return jsonify(error="busy"), 409
-
     user = (request.get_json(silent=True) or {}).get("message", "")
     if not isinstance(user, str) or not user.strip():
         return jsonify(error="empty message"), 400
 
-    state.update(busy=True, reply=None, pending=None)
-    threading.Thread(target=work, args=(user,), daemon=True).start()
+    with chat_lock:
+        if state["busy"]:
+            return jsonify(error="busy"), 409
+
+        state.update(busy=True, reply=None, pending=None)
+
+        try:
+            threading.Thread(target=work, args=(user,), daemon=True).start()
+        except Exception as e:
+            state["busy"] = False
+            return jsonify(error="could not start chat: " + str(e)), 500
+
     return jsonify(ok=True)
 
 
@@ -272,12 +364,27 @@ def poll():
 
 @app.route("/decide", methods=["POST"])
 def decide():
-    if state["pending"] is None:
-        return jsonify(ok=False)
-
     body = request.get_json(silent=True) or {}
-    decision["answer"] = "y" if body.get("allow") is True else "n"
-    decision["event"].set()
+    approval_id = body.get("id")
+    allow = body.get("allow")
+
+    if not isinstance(approval_id, str) or not isinstance(allow, bool):
+        return jsonify(ok=False, error="invalid decision"), 400
+
+    with approval_lock:
+        pending = active_approval
+
+        if (
+            pending is None
+            or pending["id"] != approval_id
+            or pending["responded"]
+        ):
+            return jsonify(ok=False, error="approval expired or already answered"), 409
+
+        pending["answer"] = "y" if allow else "n"
+        pending["responded"] = True
+        pending["event"].set()
+
     return jsonify(ok=True)
 
 
