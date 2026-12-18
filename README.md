@@ -62,6 +62,15 @@ Prefer a browser? Install Flask and start the web version:
 
 Then open localhost:5000. Writes, searches, and memory saves show an Allow and Deny box before anything happens. The server only listens on your own machine.
 
+### Approval handling
+
+The browser interface uses unique approval IDs to associate each decision with its pending action.
+
+- Allow and Deny decisions are accepted only for the currently active approval.
+- Expired, unknown, and already-answered approval IDs are rejected.
+- Unanswered approvals automatically time out and are denied after 300 seconds.
+- The approval workflow was tested with eight checks, including approved and denied file writes, duplicate and stale IDs, and timeout behavior.
+
 ## Safety
 
 - File tools only touch the sandbox folder, and only plain filenames are allowed
@@ -93,6 +102,7 @@ Zolid was built step by step, and each step was tested before the next one.
 14. A requirements.txt file and a zolid.sh start script.
 15. A browser interface with Allow and Deny buttons, listening only on your own machine.
 16. A run_python tool that runs code in the sandbox with no network and a 20 second limit.
+17. Approval lifecycle hardening for the browser interface: unique approval IDs, rejection of expired and duplicate decisions, automatic denial after 300 seconds, and eight successful approval and integration checks.
 
 ## License
 
